@@ -605,6 +605,15 @@
     if (name === "cancelled") {
       return '<p class="answer-lead">Verification cancelled. No private figures were shown.</p><div class="pi-owner-verify" data-owner-state="cancelled"' + attr + "></div>";
     }
+    if (name === "logout-pending") {
+      return '<p class="answer-lead">Signing out</p><div class="pi-owner-verify" data-owner-state="logout-pending" aria-busy="true"' + attr + '><button type="button" class="pi-owner-verify__secondary" data-owner-verify="logout" disabled aria-disabled="true">Log out</button></div>';
+    }
+    if (name === "logout-failed") {
+      return '<p class="answer-lead">Couldn\'t confirm sign-out. Please try again.</p><div class="pi-owner-verify" data-owner-state="logout-failed"' + attr + '><button type="button" class="pi-owner-verify__secondary" data-owner-verify="logout">Try again</button></div>';
+    }
+    if (name === "logout-unresolved") {
+      return '<p class="answer-lead">Couldn\'t confirm sign-out. This page can no longer close the session.</p><div class="pi-owner-verify" data-owner-state="logout-unresolved"' + attr + "></div>";
+    }
     if (name === "signed-out") {
       return '<p class="answer-lead">Signed out. Private figures stay hidden.</p><div class="pi-owner-verify" data-owner-state="signed-out"' + attr + "></div>";
     }
@@ -636,6 +645,9 @@
       var id = msg.id || ownerIdOf(msg.html) || ownerMessageId();
       var question = ownerQuestionOf(msg.html);
       if (state === "verified") return assignOwner(msg, id, ownerCardMarkup("required", question, id));
+      if (state === "logout-pending" || state === "logout-failed") {
+        return assignOwner(msg, id, ownerCardMarkup("logout-unresolved", question, id));
+      }
       if (state === "progress" && !(returning && index === latestProgress)) {
         return assignOwner(msg, id, ownerCardMarkup("interrupted", question, id));
       }
@@ -1354,6 +1366,9 @@
       var ownerReturnUsed = false;
       var ownerFlight = 0;
       var ownerFlightSeq = 0;
+      var ownerLogoutBearer = "";
+      var ownerLogoutSeq = 0;
+      var ownerLogoutOpen = false;
       try {
         var stored = window.sessionStorage.getItem(STORAGE_KEY);
         if (stored) memory = JSON.parse(stored).slice(-MAX_EVENTS);
@@ -1525,18 +1540,55 @@
         var pending = card ? card.getAttribute("data-owner-question") || "" : "";
         if (!pending) pending = verify.getAttribute("data-owner-question") || "";
         if (verify.getAttribute("data-owner-verify") === "logout") {
-          var token = ownerBearer;
+          if (cardState === "logout-pending" || ownerLogoutOpen) return;
+          var token = ownerBearer || ownerLogoutBearer;
           ownerBearer = "";
           endOwnerFlight(ownerFlight);
-          if (token) {
-            window.fetch(ownerService(window.location.hostname) + "/owner/logout", {
-              method: "POST",
-              credentials: "omit",
-              headers: { "content-type": "application/json", authorization: "Bearer " + token },
-              body: "{}",
-            }).catch(function () {});
+          if (!token) {
+            if (id) settleOwnerMessage(id, "logout-unresolved", pending, 0);
+            return;
           }
-          if (id) settleOwnerMessage(id, "signed-out", pending, 0);
+          ownerLogoutBearer = token;
+          ownerLogoutOpen = true;
+          ownerLogoutSeq += 1;
+          var logoutAttempt = ownerLogoutSeq;
+          if (id) settleOwnerMessage(id, "logout-pending", pending, 0);
+          var controller = typeof AbortController === "function" ? new AbortController() : null;
+          var timer = 0;
+          var finished = false;
+          function finishLogout(state) {
+            if (finished || logoutAttempt !== ownerLogoutSeq) return;
+            finished = true;
+            ownerLogoutOpen = false;
+            if (timer && typeof window.clearTimeout === "function") window.clearTimeout(timer);
+            if (state === "signed-out") ownerLogoutBearer = "";
+            if (id) settleOwnerMessage(id, state, pending, 0);
+          }
+          if (controller && typeof window.setTimeout === "function") {
+            timer = window.setTimeout(function () {
+              controller.abort();
+              finishLogout("logout-failed");
+            }, 8000);
+          }
+          window.fetch(ownerService(window.location.hostname) + "/owner/logout", {
+            method: "POST",
+            credentials: "omit",
+            headers: { "content-type": "application/json", authorization: "Bearer " + token },
+            body: "{}",
+            signal: controller ? controller.signal : undefined,
+          }).then(function (res) {
+            return res.json().then(function (body) {
+              return { ok: !!res.ok, body: body };
+            }, function () {
+              return { ok: false, body: null };
+            });
+          }).then(function (result) {
+            var body = result && result.body;
+            var confirmed = !!(result && result.ok && body && body.status === "logged-out" && body.stateName === "signed-out");
+            finishLogout(confirmed ? "signed-out" : "logout-failed");
+          }).catch(function () {
+            finishLogout("logout-failed");
+          });
           return;
         }
         if (cardState === "verified" || cardState === "cancelled" || cardState === "progress" || cardState === "signed-out") return;

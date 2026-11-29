@@ -2482,6 +2482,12 @@ body.la-case-study-page #button:hover {
   outline-offset: 2px;
 }
 
+.pi-owner-verify__primary:disabled,
+.pi-owner-verify__secondary:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .pi-owner-state button {
   border: 0;
   background: transparent;
