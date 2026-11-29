@@ -1351,6 +1351,9 @@
     }
 
     function init() {
+      var ownerReturnUsed = false;
+      var ownerFlight = 0;
+      var ownerFlightSeq = 0;
       try {
         var stored = window.sessionStorage.getItem(STORAGE_KEY);
         if (stored) memory = JSON.parse(stored).slice(-MAX_EVENTS);
@@ -1384,9 +1387,6 @@
         };
         window.history.__piViewWrapped = true;
       }
-      var ownerReturnUsed = false;
-      var ownerFlight = 0;
-      var ownerFlightSeq = 0;
       function beginOwnerFlight() {
         if (ownerFlight) return 0;
         ownerFlightSeq += 1;
