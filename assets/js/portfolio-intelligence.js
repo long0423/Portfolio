@@ -35,22 +35,7 @@
   var TIMEOUT_NOTE = "The assistant took too long, so this answer uses the curated portfolio responses.";
   var NETWORK_NOTE = "The assistant could not be reached, so this answer uses the curated portfolio responses.";
 
-  var FIXTURE = {
-    visits: [12, 18, 9, 15, 22, 17, 14],
-    projects: [
-      ["Regulatory Pathfinder", 20],
-      ["AgentOS", 14],
-      ["Tax Advice AI", 11],
-    ],
-    categories: [
-      ["AI Design", 9],
-      ["Project Access", 6],
-      ["Experience", 4],
-    ],
-    previews: 18,
-    accessRequests: 3,
-    newChats: 7,
-  };
+  var ownerBearer = "";
 
   function normalize(text) {
     return String(text || "")
@@ -70,6 +55,10 @@
 
   function loopbackHost(hostname) {
     return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]";
+  }
+
+  function ownerService(hostname) {
+    return loopbackHost(hostname) ? "http://127.0.0.1:8791" : "https://portfolio-ai.michaelgeng0423.workers.dev";
   }
 
   function endpointFor(backend) {
@@ -266,6 +255,105 @@
     return added;
   }
 
+  function mountOwnerControl(doc, hostname, search, page) {
+    var params = "";
+    try { params = new URLSearchParams(search || "").get("pi-owner") || ""; } catch (err) { params = ""; }
+    if (!doc || !loopbackHost(hostname) || params !== "mock" || typeof doc.querySelectorAll !== "function") return 0;
+    var surface = page || {};
+    var loc = surface.location || { href: "http://127.0.0.1/", hash: "", pathname: "/", search: search || "", assign: function () {} };
+    var history = surface.history || { replaceState: function () {} };
+    var schedule = surface.setTimeout || function () {};
+    var wraps = doc.querySelectorAll(".la-composer-wrap");
+    var added = 0;
+    var token = "";
+    function paint(name) {
+      if (name !== "authenticated" && name !== "progress") {
+        token = "";
+        ownerBearer = "";
+      }
+      var nodes = doc.querySelectorAll(".pi-owner-state");
+      for (var n = 0; n < nodes.length; n++) {
+        var label = nodes[n].querySelector("[data-owner-label]");
+        var button = nodes[n].querySelector("button");
+        nodes[n].setAttribute("data-owner-state", name);
+        if (name === "progress") { label.textContent = "Signing in"; button.hidden = true; }
+        else if (name === "authenticated") { label.textContent = "Owner"; button.hidden = false; button.textContent = "Log out"; }
+        else if (name === "expired") { label.textContent = "Session expired"; button.hidden = false; button.textContent = "Owner sign-in"; }
+        else if (name === "failed") { label.textContent = "Sign-in failed"; button.hidden = false; button.textContent = "Owner sign-in"; }
+        else if (name === "signed-out") { label.textContent = "Signed out"; button.hidden = false; button.textContent = "Owner sign-in"; }
+        else { label.textContent = ""; button.hidden = false; button.textContent = "Owner sign-in"; }
+      }
+    }
+    function post(path, body, auth) {
+      return fetch(ownerService(hostname) + path, {
+        method: path === "/owner/session" ? "GET" : "POST",
+        credentials: "omit",
+        headers: Object.assign({ "content-type": "application/json" }, auth && token ? { authorization: "Bearer " + token } : {}),
+        body: path === "/owner/session" ? undefined : JSON.stringify(body || {}),
+      }).then(function (res) { return res.json(); });
+    }
+    function showSession(session) {
+      if (session && session.stateName === "authenticated" && session.login === "long0423") {
+        paint("authenticated");
+        if (session.expires) {
+          var wait = Number(session.expires) - Date.now();
+          if (wait >= 0 && wait < 20 * 60 * 1000) schedule(function () { post("/owner/session", null, true).then(showSession).catch(function () { paint("expired"); }); }, wait);
+        }
+        return;
+      }
+      if (session && session.stateName === "expired") paint("expired");
+      else paint("failed");
+    }
+    function exchange(code) {
+      paint("progress");
+      post("/owner/exchange", { code: code }).then(function (result) {
+        if (!result || result.stateName !== "authenticated" || !result.token || result.login !== "long0423") { paint("failed"); return; }
+        token = result.token;
+        ownerBearer = result.token;
+        return post("/owner/session", null, true);
+      }).then(function (session) {
+        if (!session) return;
+        showSession(session);
+      }).catch(function () { paint("failed"); });
+    }
+    for (var i = 0; i < wraps.length; i++) {
+      if (wraps[i].querySelector && wraps[i].querySelector(".pi-owner-state")) continue;
+      var bar = doc.createElement("span");
+      bar.className = "pi-owner-state";
+      bar.setAttribute("data-owner-state", "visitor");
+      var label = doc.createElement("span");
+      label.setAttribute("data-owner-label", "");
+      var button = doc.createElement("button");
+      button.type = "button";
+      bar.appendChild(label);
+      bar.appendChild(button);
+      button.addEventListener("click", function () {
+        if (this.parentNode.getAttribute("data-owner-state") === "authenticated") {
+          post("/owner/logout", {}, true).then(function () { paint("signed-out"); }).catch(function () { paint("signed-out"); });
+          return;
+        }
+        paint("progress");
+        var back = new URL(loc.href);
+        back.hash = "";
+        back.search = "";
+        if (new URL(loc.href).searchParams.get("pi-owner") === "mock") back.searchParams.set("pi-owner", "mock");
+        loc.assign(ownerService(hostname) + "/owner/start?return=" + encodeURIComponent(back.origin + back.pathname + back.search));
+      });
+      paint("visitor");
+      var toolbar = wraps[i].querySelector(".la-composer__toolbar");
+      if (toolbar && toolbar.insertBefore) toolbar.insertBefore(bar, toolbar.firstChild || null);
+      else wraps[i].insertBefore(bar, wraps[i].firstChild || null);
+      added += 1;
+    }
+    var hash = String(loc.hash || "");
+    if (hash.indexOf("#owner-error=") === 0 || hash.indexOf("#owner=") === 0) {
+      history.replaceState(history.state, "", loc.pathname + loc.search);
+      if (hash.indexOf("#owner-error=") === 0) paint("failed");
+      else exchange(decodeURIComponent(hash.slice("#owner=".length)));
+    }
+    return added;
+  }
+
   function backendChoice(hostname, search) {
     if (!loopbackHost(hostname)) return PRODUCTION_AI_ENABLED ? "public" : "disabled";
     var mode = "";
@@ -444,46 +532,94 @@
     return base;
   }
 
-  function fixtureHtml() {
-    var days = ["1", "2", "3", "4", "5", "6", "7"];
-    var visitRows = FIXTURE.visits
-      .map(function (n, i) {
-        return "<li>Day " + days[i] + ": " + n + "</li>";
-      })
-      .join("");
-    var projectRows = FIXTURE.projects
-      .map(function (row) {
-        return "<li>" + escapeHtml(row[0]) + ": " + row[1] + "</li>";
-      })
-      .join("");
-    var categoryRows = FIXTURE.categories
-      .map(function (row) {
-        return "<li>" + escapeHtml(row[0]) + ": " + row[1] + "</li>";
-      })
-      .join("");
-    return (
-      paragraph(
-        "Synthetic local fixture for layout only. These numbers are not live analytics and do not describe real visitors."
-      ) +
-      "<h3>Visits over 7 days</h3><ul>" +
-      visitRows +
-      "</ul><h3>Most-viewed projects</h3><ul>" +
-      projectRows +
-      "</ul><h3>Question categories</h3><ul>" +
-      categoryRows +
-      "</ul><ul><li>Project previews opened: " +
-      FIXTURE.previews +
-      "</li><li>Request-access actions: " +
-      FIXTURE.accessRequests +
-      "</li><li>New Chat starts: " +
-      FIXTURE.newChats +
-      "</li></ul>"
+  function listItems(rows, label) {
+    if (!rows || !rows.length) return "";
+    return "<ul>" + rows.map(function (row) {
+      var name = row.name || row.key || row.day || "";
+      var count = row.count == null ? "" : String(row.count);
+      return "<li>" + escapeHtml(label ? name + ": " + count : name) + "</li>";
+    }).join("") + "</ul>";
+  }
+
+  function ownerQuestionAttr(question) {
+    return ' data-owner-question="' + escapeHtml(String(question || "").slice(0, 240)) + '"';
+  }
+
+  function ownerVerifyButtons(question, state) {
+    var safe = escapeHtml(String(question || "").slice(0, 240));
+    return '<div class="pi-owner-verify" data-owner-state="' + state + '"' + ownerQuestionAttr(question) + '>' +
+      '<button type="button" class="pi-owner-verify__primary" data-owner-verify="continue" data-owner-question="' + safe + '">Continue with GitHub</button>' +
+      '<button type="button" class="pi-owner-verify__secondary" data-owner-verify="cancel">Not now</button>' +
+      "</div>";
+  }
+
+  function ownerCardMarkup(state, question) {
+    var kept = ownerQuestionAttr(question);
+    if (state === "verified") return '<div class="pi-owner-verify" data-owner-state="verified"' + kept + '><p class="answer-meta">Owner verified · Continued your request</p></div>';
+    if (state === "cancelled") return '<div class="pi-owner-verify" data-owner-state="cancelled"' + kept + '><p class="answer-meta">Verification cancelled. No private figures were shown.</p></div>';
+    if (state === "progress") return '<div class="pi-owner-verify" data-owner-state="progress"' + kept + '><p class="answer-meta">Signing in</p></div>';
+    if (state === "failed") {
+      return '<p class="answer-lead">Sign-in failed. No private figures were shown.</p>' + ownerVerifyButtons(question, "failed");
+    }
+    if (state === "expired") {
+      return '<p class="answer-lead">Session expired. Verify again to continue.</p>' + ownerVerifyButtons(question, "expired");
+    }
+    return '<p class="answer-lead">Owner verification required</p>' +
+      "<p>This information is available to the Portfolio owner only.</p>" +
+      ownerVerifyButtons(question, "required");
+  }
+
+  function ownerVerifyResponse(question, state) {
+    return response("owner-verify", "Owner verification", ownerCardMarkup(state || "required", question));
+  }
+
+  function ownerHoldResponse() {
+    return response(
+      "owner-verified",
+      "Owner verified",
+      "<p>Owner verified. Private analytics will be available after the next release.</p>" +
+        '<div class="pi-owner-verify" data-owner-state="verified"><button type="button" class="pi-owner-verify__secondary" data-owner-verify="logout">Log out</button></div>'
     );
+  }
+
+  function formatOwnerAnalytics(payload) {
+    var data = payload || {};
+    if (data.prompt || data.events || data.sql) {
+      return response("analytics-unavailable", "Portfolio insights", paragraph("That result cannot be shown."));
+    }
+    if (data.availability === "unsupported") {
+      return response("analytics-unavailable", "Portfolio insights", paragraph(data.coverage || "That metric is not available from the recorded events."));
+    }
+    if (data.availability === "unavailable" || data.availability === "denied" || !data.availability) {
+      return response("analytics-unavailable", "Portfolio insights", paragraph(data.coverage || "Portfolio analytics are not available for this session."));
+    }
+    var period = data.period && data.period.label ? data.period.label : "";
+    var lead = data.availability === "empty"
+      ? "No matching events were recorded for " + (period || "that period") + "."
+      : "Synthetic test data for " + (period || "the selected period") + ". These counts are not live visitor activity.";
+    var body = paragraph(lead);
+    if (data.availability === "synthetic" && data.count != null && !data.ranking && !data.items) {
+      body += paragraph(String(data.count) + " recorded " + String(data.metric || "events").replace(/_/g, " ") + ".");
+    }
+    if (data.ranking && data.ranking.length) {
+      body += "<h3 class=\"answer-heading\">Preview opens</h3>" + listItems(data.ranking, true);
+    }
+    if (data.items && data.items.length) {
+      body += "<h3 class=\"answer-heading\">Counts</h3>" + listItems(data.items, true);
+    }
+    if (data.series && data.series.length && data.series.length <= 7) {
+      body += "<h3 class=\"answer-heading\">Daily counts</h3>" + listItems(data.series, true);
+    }
+    if (data.availability !== "synthetic" && data.coverage) body += '<p class="answer-meta">' + escapeHtml(data.coverage) + "</p>";
+    if (data.availability === "synthetic") {
+      body += '<div class="pi-owner-verify" data-owner-state="verified"><button type="button" class="pi-owner-verify__secondary" data-owner-verify="logout">Log out</button></div>';
+    }
+    return response(data.availability === "synthetic" ? "analytics-synthetic" : "analytics-unavailable", "Portfolio insights", body);
   }
 
   /**
    * Pure routing decision. Side effects (navigation, events, model calls) stay in attach().
-   * ctx.projects: portfolio project list. ctx.loopback / ctx.fixture: environment flags.
+   * ctx.projects: portfolio project list. A loopback flag does not reveal analytics figures.
    */
   function classify(question, ctx) {
     ctx = ctx || {};
@@ -493,15 +629,8 @@
       return { kind: "boundary", category: "Other", response: response("boundary", "How I can help", paragraph(BOUNDARY)) };
     }
     if (isAnalyticsAsk(text)) {
-      if (ctx.loopback && ctx.fixture) {
-        return {
-          kind: "analytics-fixture",
-          category: "Other",
-          response: response("analytics-fixture", "Portfolio insights", fixtureHtml()),
-        };
-      }
       var body = ctx.loopback
-        ? "Portfolio analytics are not connected. An authenticated owner session and a backend aggregate are required before any figures can appear. There is no live data on this page."
+        ? "Portfolio analytics are not connected. An authenticated owner session is required before any figures can appear. There is no live data on this page."
         : "That figure is not available. This public assistant does not report visitor counts, unique people, or project-open totals.";
       return {
         kind: "analytics-unavailable",
@@ -1010,6 +1139,29 @@
       if (decision.kind === "navigate" && window.WorkspaceApp && typeof window.WorkspaceApp.navigate === "function") {
         window.WorkspaceApp.navigate({ view: "project", project: decision.slug });
       }
+      if (decision.kind === "analytics-unavailable" && !ownerBearer) {
+        finish(ownerVerifyResponse(question));
+        return;
+      }
+      if (decision.kind === "analytics-unavailable" && ownerBearer) {
+        window.fetch(ownerService(window.location.hostname) + "/owner/session", {
+          method: "GET",
+          credentials: "omit",
+          headers: { authorization: "Bearer " + ownerBearer },
+        }).then(function (res) {
+          return res.json().then(function (payload) {
+            if (res.status !== 200 || !payload || payload.login !== "long0423") {
+              ownerBearer = "";
+              finish(ownerVerifyResponse(question, payload && payload.stateName === "expired" ? "expired" : "required"));
+              return;
+            }
+            finish(ownerHoldResponse());
+          });
+        }).catch(function () {
+          finish(ownerHoldResponse());
+        });
+        return;
+      }
       if (decision.kind !== "curated" && decision.kind !== "converse") {
         track("chat_prompt_submitted", {
           category: decision.category || "Other",
@@ -1109,6 +1261,8 @@
       }
       markVisible();
       mountAiNotice(doc, window.location.hostname, window.location.search);
+      mountOwnerControl(doc, window.location.hostname, window.location.search, window);
+      completeOwnerReturn();
       window.addEventListener("hashchange", function () {
         flushDwell();
         markVisible();
@@ -1131,6 +1285,144 @@
         };
         window.history.__piViewWrapped = true;
       }
+      var ownerReturnUsed = false;
+      function rememberOwnerCards(content) {
+        if (!content) return;
+        try {
+          var raw = window.sessionStorage.getItem("laChatState");
+          if (!raw) return;
+          var data = JSON.parse(raw);
+          var messages = data.messages || [];
+          for (var i = messages.length - 1; i >= 0; i -= 1) {
+            var msg = messages[i];
+            if (!msg || msg.role !== "assistant" || !msg.html || msg.html.indexOf("data-owner-verify=\"continue\"") === -1) continue;
+            msg.html = content.innerHTML;
+            break;
+          }
+          window.sessionStorage.setItem("laChatState", JSON.stringify(data));
+        } catch (err) {
+          /* the visible card still updates if storage is unavailable */
+        }
+      }
+      function settleOwnerCard(card, state) {
+        if (!card) return null;
+        var current = card.getAttribute("data-owner-state") || "";
+        if (current === "verified" || current === "cancelled") return card;
+        if (state === "progress" && current === "progress") return card;
+        var question = card.getAttribute("data-owner-question") || "";
+        if (!question) {
+          var button = card.querySelector("[data-owner-question]");
+          question = button ? button.getAttribute("data-owner-question") || "" : "";
+        }
+        var holder = doc.createElement("div");
+        holder.innerHTML = ownerCardMarkup(state, question);
+        var first = holder.firstChild;
+        var content = card.closest ? card.closest(".la-msg__content") : card.parentNode;
+        while (holder.childNodes.length) card.parentNode.insertBefore(holder.firstChild, card);
+        card.parentNode.removeChild(card);
+        rememberOwnerCards(content);
+        return first;
+      }
+      function settleOpenCards(state) {
+        var cards = doc.querySelectorAll(".pi-owner-verify");
+        for (var i = cards.length - 1; i >= 0; i -= 1) {
+          var current = cards[i].getAttribute("data-owner-state") || "";
+        if (current === "progress" || cards[i].querySelector("[data-owner-verify='continue']")) settleOwnerCard(cards[i], state);
+        }
+      }
+      function showThreadMessage(html, kind) {
+        var thread = doc.getElementById("la-thread");
+        if (!thread) return;
+        var el = doc.createElement("article");
+        el.className = "la-msg la-msg--assistant";
+        el.setAttribute("data-pi-kind", kind || "");
+        el.innerHTML = '<div class="la-msg__content">' + html + "</div>";
+        thread.appendChild(el);
+      }
+      function completeOwnerReturn() {
+        if (ownerReturnUsed) return;
+        var hash = String(window.location.hash || "");
+        if (hash.indexOf("#owner=") !== 0 && hash.indexOf("#owner-error=") !== 0) return;
+        ownerReturnUsed = true;
+        var failed = hash.indexOf("#owner-error=") === 0;
+        var code = failed ? "" : decodeURIComponent(hash.slice("#owner=".length));
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+        }
+        if (failed || !code) {
+          settleOpenCards("failed");
+          return;
+        }
+        fetch(ownerService(window.location.hostname) + "/owner/exchange", {
+          method: "POST",
+          credentials: "omit",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ code: code }),
+        }).then(function (res) { return res.json(); }).then(function (result) {
+          if (!result || result.login !== "long0423" || !result.token) {
+            settleOpenCards("failed");
+            return;
+          }
+          ownerBearer = result.token;
+          settleOpenCards("verified");
+          return fetch(ownerService(window.location.hostname) + "/owner/resume", {
+            method: "GET",
+            credentials: "omit",
+            headers: { authorization: "Bearer " + ownerBearer },
+          }).then(function (res) { return res.json(); });
+        }).then(function (resume) {
+          if (!resume || !resume.question) return;
+          answer(resume.question, function (value) { showThreadMessage(value.html, value.kind); });
+        }).catch(function () {
+          settleOpenCards("failed");
+        });
+      }
+      doc.addEventListener("click", function (event) {
+        var verify = event.target && event.target.closest ? event.target.closest("[data-owner-verify]") : null;
+        if (verify) {
+          event.preventDefault();
+          var card = verify.closest(".pi-owner-verify");
+          var cardState = card ? card.getAttribute("data-owner-state") || "" : "";
+          if (verify.getAttribute("data-owner-verify") === "logout") {
+            var token = ownerBearer;
+            ownerBearer = "";
+            if (token) {
+              fetch(ownerService(window.location.hostname) + "/owner/logout", {
+                method: "POST",
+                credentials: "omit",
+                headers: { "content-type": "application/json", authorization: "Bearer " + token },
+                body: "{}",
+              }).catch(function () {});
+            }
+            if (card) card.innerHTML = '<p class="answer-meta">Signed out. Private figures stay hidden.</p>';
+            return;
+          }
+          if (cardState === "verified" || cardState === "cancelled" || cardState === "progress") return;
+          if (verify.getAttribute("data-owner-verify") === "cancel") {
+            settleOwnerCard(card, "cancelled");
+            return;
+          }
+          var pending = verify.getAttribute("data-owner-question") || "";
+          settleOwnerCard(card, "progress");
+          fetch(ownerService(window.location.hostname) + "/owner/hold", {
+            method: "POST",
+            credentials: "omit",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ question: pending }),
+          }).then(function (res) { return res.json(); }).then(function (held) {
+            if (!held || !held.hold) {
+              settleOpenCards("failed");
+              return;
+            }
+            var back = new URL(window.location.href);
+            back.hash = "";
+            window.location.assign(ownerService(window.location.hostname) + "/owner/start?return=" + encodeURIComponent(back.origin + back.pathname + back.search) + "&hold=" + encodeURIComponent(held.hold));
+          }).catch(function () {
+            settleOpenCards("failed");
+          });
+          return;
+        }
+      });
       doc.addEventListener("click", function (event) {
         var node = event.target && event.target.closest ? event.target : null;
         if (!node || !node.closest) return;
@@ -1175,6 +1467,7 @@
     plainAnswerHtml: plainAnswerHtml,
     attach: attach,
     loopbackHost: loopbackHost,
+    ownerService: ownerService,
     backendChoice: backendChoice,
     mockAnswer: mockAnswer,
     PRODUCTION_AI_ENABLED: PRODUCTION_AI_ENABLED,
@@ -1193,5 +1486,10 @@
     GENERIC_HELP: GENERIC_HELP,
     acquireTurnstileToken: acquireTurnstileToken,
     mountAiNotice: mountAiNotice,
+    mountOwnerControl: mountOwnerControl,
+    formatOwnerAnalytics: formatOwnerAnalytics,
+    ownerVerifyResponse: ownerVerifyResponse,
+    ownerHoldResponse: ownerHoldResponse,
+    ownerCardMarkup: ownerCardMarkup,
   };
 });

@@ -2432,3 +2432,77 @@ body.la-case-study-page #button:hover {
     display: none !important;
   }
 }
+.pi-owner-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.pi-owner-verify {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.pi-owner-verify__primary,
+.pi-owner-verify__secondary {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-full);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pi-owner-verify__primary {
+  border: 0;
+  background: var(--text-primary);
+  color: #fff;
+}
+
+.pi-owner-verify__secondary {
+  border: 1px solid var(--border-default);
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.pi-owner-verify__primary:focus-visible,
+.pi-owner-verify__secondary:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.pi-owner-state button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  padding: 0;
+}
+
+@media (max-width: 900px) {
+  .la-composer:has(.pi-owner-state) {
+    flex-wrap: wrap;
+  }
+
+  .la-composer:has(.pi-owner-state) .la-composer__field {
+    flex: 1 0 100%;
+  }
+
+  .la-composer:has(.pi-owner-state) .la-composer__toolbar {
+    flex: 1 0 100%;
+    height: auto;
+    justify-content: space-between;
+  }
+}
