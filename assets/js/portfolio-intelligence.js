@@ -36,6 +36,7 @@
   var NETWORK_NOTE = "The assistant could not be reached, so this answer uses the curated portfolio responses.";
 
   var ownerBearer = "";
+  var ownerSeq = 0;
 
   function normalize(text) {
     return String(text || "")
@@ -541,45 +542,142 @@
     }).join("") + "</ul>";
   }
 
+  function ownerMessageId() {
+    ownerSeq += 1;
+    var n = ownerSeq;
+    var text = "";
+    while (n > 0) {
+      n -= 1;
+      text = String.fromCharCode(97 + (n % 26)) + text;
+      n = Math.floor(n / 26);
+    }
+    return "owner-" + text;
+  }
+
+  function decodeAttr(text) {
+    return String(text || "")
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&");
+  }
+
   function ownerQuestionAttr(question) {
     return ' data-owner-question="' + escapeHtml(String(question || "").slice(0, 240)) + '"';
   }
 
-  function ownerVerifyButtons(question, state) {
-    var safe = escapeHtml(String(question || "").slice(0, 240));
-    return '<div class="pi-owner-verify" data-owner-state="' + state + '"' + ownerQuestionAttr(question) + '>' +
-      '<button type="button" class="pi-owner-verify__primary" data-owner-verify="continue" data-owner-question="' + safe + '">Continue with GitHub</button>' +
-      '<button type="button" class="pi-owner-verify__secondary" data-owner-verify="cancel">Not now</button>' +
-      "</div>";
+  function ownerStateOf(html) {
+    var match = String(html || "").match(/data-owner-state="([a-z-]+)"/);
+    return match ? match[1] : "";
   }
 
-  function ownerCardMarkup(state, question) {
-    var kept = ownerQuestionAttr(question);
-    if (state === "verified") return '<div class="pi-owner-verify" data-owner-state="verified"' + kept + '><p class="answer-meta">Owner verified · Continued your request</p></div>';
-    if (state === "cancelled") return '<div class="pi-owner-verify" data-owner-state="cancelled"' + kept + '><p class="answer-meta">Verification cancelled. No private figures were shown.</p></div>';
-    if (state === "progress") return '<div class="pi-owner-verify" data-owner-state="progress"' + kept + '><p class="answer-meta">Signing in</p></div>';
-    if (state === "failed") {
-      return '<p class="answer-lead">Sign-in failed. No private figures were shown.</p>' + ownerVerifyButtons(question, "failed");
+  function ownerQuestionOf(html) {
+    var match = String(html || "").match(/data-owner-question="([^"]*)"/);
+    return match ? decodeAttr(match[1]) : "";
+  }
+
+  function ownerIdOf(html) {
+    var match = String(html || "").match(/data-owner-id="(owner-[a-z]+)"/);
+    return match ? match[1] : "";
+  }
+
+  function ownerCardMarkup(state, question, id) {
+    var name = state || "required";
+    var q = String(question || "").slice(0, 240);
+    var safeId = /^owner-[a-z]+$/.test(id || "") ? id : "";
+    var attr = ' data-owner-id="' + safeId + '"' + ownerQuestionAttr(q);
+    var safe = escapeHtml(q);
+    function row(label, action, secondary) {
+      return '<div class="pi-owner-verify" data-owner-state="' + name + '"' + attr + ">" +
+        '<button type="button" class="pi-owner-verify__primary" data-owner-verify="' + action + '" data-owner-question="' + safe + '">' + label + "</button>" +
+        (secondary ? '<button type="button" class="pi-owner-verify__secondary" data-owner-verify="cancel">Not now</button>' : "") +
+        "</div>";
     }
-    if (state === "expired") {
-      return '<p class="answer-lead">Session expired. Verify again to continue.</p>' + ownerVerifyButtons(question, "expired");
+    if (name === "verified") {
+      return "<p>Owner verified. Private analytics will be available after the next release.</p>" +
+        '<div class="pi-owner-verify" data-owner-state="verified"' + attr + '><button type="button" class="pi-owner-verify__secondary" data-owner-verify="logout">Log out</button></div>';
+    }
+    if (name === "progress") return '<p class="answer-lead">Signing in</p><div class="pi-owner-verify" data-owner-state="progress"' + attr + "></div>";
+    if (name === "interrupted") return '<p class="answer-lead">Sign-in was interrupted. Please try again.</p>' + row("Try again", "continue", false);
+    if (name === "failed") return '<p class="answer-lead">Sign-in failed. No private figures were shown.</p>' + row("Continue with GitHub", "continue", false);
+    if (name === "expired") return '<p class="answer-lead">Session expired. Verify again to continue.</p>' + row("Continue with GitHub", "continue", false);
+    if (name === "cancelled") {
+      return '<p class="answer-lead">Verification cancelled. No private figures were shown.</p><div class="pi-owner-verify" data-owner-state="cancelled"' + attr + "></div>";
+    }
+    if (name === "signed-out") {
+      return '<p class="answer-lead">Signed out. Private figures stay hidden.</p><div class="pi-owner-verify" data-owner-state="signed-out"' + attr + "></div>";
     }
     return '<p class="answer-lead">Owner verification required</p>' +
       "<p>This information is available to the Portfolio owner only.</p>" +
-      ownerVerifyButtons(question, "required");
+      row("Continue with GitHub", "continue", true);
+  }
+
+  function assignOwner(msg, id, html) {
+    var next = {};
+    Object.keys(msg).forEach(function (key) { next[key] = msg[key]; });
+    next.id = id;
+    next.html = html;
+    return next;
+  }
+
+  function reconcileOwnerMessages(messages, hash) {
+    var list = Array.isArray(messages) ? messages.slice() : [];
+    var text = String(hash || "");
+    var returning = text.indexOf("#owner=") === 0 || text.indexOf("#owner-error=") === 0;
+    var latestProgress = -1;
+    list.forEach(function (msg, index) {
+      if (msg && msg.role === "assistant" && ownerStateOf(msg.html) === "progress") latestProgress = index;
+    });
+    return list.map(function (msg, index) {
+      if (!msg || msg.role !== "assistant") return msg;
+      var state = ownerStateOf(msg.html);
+      if (!state) return msg;
+      var id = msg.id || ownerIdOf(msg.html) || ownerMessageId();
+      var question = ownerQuestionOf(msg.html);
+      if (state === "verified") return assignOwner(msg, id, ownerCardMarkup("required", question, id));
+      if (state === "progress" && !(returning && index === latestProgress)) {
+        return assignOwner(msg, id, ownerCardMarkup("interrupted", question, id));
+      }
+      if (msg.id !== id || ownerIdOf(msg.html) !== id) return assignOwner(msg, id, ownerCardMarkup(state, question, id));
+      return msg;
+    });
+  }
+
+  function ownerTransition(messages, command) {
+    var list = Array.isArray(messages) ? messages : [];
+    var cmd = command || {};
+    if (cmd.flight && cmd.attempt && cmd.flight !== cmd.attempt) {
+      return { messages: list, accepted: false, reason: "stale" };
+    }
+    if (cmd.op === "start") {
+      var busy = list.some(function (msg) { return msg && ownerStateOf(msg.html) === "progress"; });
+      if (busy) return { messages: list, accepted: false, reason: "busy" };
+      return { messages: list.map(function (msg) {
+        if (!msg || msg.id !== cmd.id) return msg;
+        return assignOwner(msg, cmd.id, ownerCardMarkup("progress", cmd.question || ownerQuestionOf(msg.html), cmd.id));
+      }), accepted: true };
+    }
+    if (cmd.op === "set") {
+      var found = false;
+      var next = list.map(function (msg) {
+        if (!msg || msg.id !== cmd.id) return msg;
+        found = true;
+        return assignOwner(msg, cmd.id, ownerCardMarkup(cmd.state, cmd.question || ownerQuestionOf(msg.html), cmd.id));
+      });
+      return { messages: next, accepted: found };
+    }
+    return { messages: list, accepted: false, reason: "ignored" };
   }
 
   function ownerVerifyResponse(question, state) {
-    return response("owner-verify", "Owner verification", ownerCardMarkup(state || "required", question));
+    var id = ownerMessageId();
+    return response("owner-verify", "Owner verification", ownerCardMarkup(state || "required", question, id), { messageId: id });
   }
 
-  function ownerHoldResponse() {
-    return response(
-      "owner-verified",
-      "Owner verified",
-      "<p>Owner verified. Private analytics will be available after the next release.</p>" +
-        '<div class="pi-owner-verify" data-owner-state="verified"><button type="button" class="pi-owner-verify__secondary" data-owner-verify="logout">Log out</button></div>'
-    );
+  function ownerHoldResponse(question) {
+    var id = ownerMessageId();
+    return response("owner-verified", "Owner verified", ownerCardMarkup("verified", question || "", id), { messageId: id });
   }
 
   function formatOwnerAnalytics(payload) {
@@ -1155,10 +1253,10 @@
               finish(ownerVerifyResponse(question, payload && payload.stateName === "expired" ? "expired" : "required"));
               return;
             }
-            finish(ownerHoldResponse());
+            finish(ownerHoldResponse(question));
           });
         }).catch(function () {
-          finish(ownerHoldResponse());
+          finish(ownerVerifyResponse(question, "failed"));
         });
         return;
       }
@@ -1262,6 +1360,7 @@
       markVisible();
       mountAiNotice(doc, window.location.hostname, window.location.search);
       mountOwnerControl(doc, window.location.hostname, window.location.search, window);
+      reconcileStoredNow();
       completeOwnerReturn();
       window.addEventListener("hashchange", function () {
         flushDwell();
@@ -1286,62 +1385,98 @@
         window.history.__piViewWrapped = true;
       }
       var ownerReturnUsed = false;
-      function rememberOwnerCards(content) {
-        if (!content) return;
+      var ownerFlight = 0;
+      var ownerFlightSeq = 0;
+      function beginOwnerFlight() {
+        if (ownerFlight) return 0;
+        ownerFlightSeq += 1;
+        ownerFlight = ownerFlightSeq;
+        return ownerFlight;
+      }
+      function endOwnerFlight(attempt) {
+        if (ownerFlight === attempt) ownerFlight = 0;
+      }
+      function flightCurrent(attempt) {
+        return !!(attempt && ownerFlight === attempt);
+      }
+      function readStoredChat() {
         try {
           var raw = window.sessionStorage.getItem("laChatState");
-          if (!raw) return;
-          var data = JSON.parse(raw);
-          var messages = data.messages || [];
-          for (var i = messages.length - 1; i >= 0; i -= 1) {
-            var msg = messages[i];
-            if (!msg || msg.role !== "assistant" || !msg.html || msg.html.indexOf("data-owner-verify=\"continue\"") === -1) continue;
-            msg.html = content.innerHTML;
-            break;
+          if (raw) {
+            var data = JSON.parse(raw);
+            if (data && Array.isArray(data.messages)) {
+              return { messages: data.messages, activeIntent: data.activeIntent || null };
+            }
           }
-          window.sessionStorage.setItem("laChatState", JSON.stringify(data));
         } catch (err) {
-          /* the visible card still updates if storage is unavailable */
+          /* fall through to the in-memory chat */
+        }
+        var la = window.LandingAssistant;
+        if (la && la.chatState && Array.isArray(la.chatState.messages)) {
+          return { messages: la.chatState.messages, activeIntent: la.chatState.activeIntent || null };
+        }
+        return { messages: [], activeIntent: null };
+      }
+      function commitOwner(messages, activeIntent) {
+        var la = window.LandingAssistant;
+        if (la && la.chatState) {
+          la.chatState.messages = messages;
+          if (activeIntent) la.chatState.activeIntent = activeIntent;
+          if (typeof la.persist === "function") la.persist();
+          if (typeof la.paintMessages === "function") la.paintMessages(messages);
+          return;
+        }
+        try {
+          window.sessionStorage.setItem("laChatState", JSON.stringify({ messages: messages, activeIntent: activeIntent || null }));
+        } catch (err) {
+          /* the next saved chat still has the previous messages */
         }
       }
-      function settleOwnerCard(card, state) {
-        if (!card) return null;
-        var current = card.getAttribute("data-owner-state") || "";
-        if (current === "verified" || current === "cancelled") return card;
-        if (state === "progress" && current === "progress") return card;
-        var question = card.getAttribute("data-owner-question") || "";
-        if (!question) {
-          var button = card.querySelector("[data-owner-question]");
-          question = button ? button.getAttribute("data-owner-question") || "" : "";
+      function reconcileStoredNow() {
+        var stored = readStoredChat();
+        var next = reconcileOwnerMessages(stored.messages, (window.location && window.location.hash) || "");
+        var changed = false;
+        for (var i = 0; i < next.length; i += 1) {
+          if (next[i] !== stored.messages[i]) changed = true;
         }
-        var holder = doc.createElement("div");
-        holder.innerHTML = ownerCardMarkup(state, question);
-        var first = holder.firstChild;
-        var content = card.closest ? card.closest(".la-msg__content") : card.parentNode;
-        while (holder.childNodes.length) card.parentNode.insertBefore(holder.firstChild, card);
-        card.parentNode.removeChild(card);
-        rememberOwnerCards(content);
-        return first;
+        if (changed) commitOwner(next, stored.activeIntent);
       }
-      function settleOpenCards(state) {
-        var cards = doc.querySelectorAll(".pi-owner-verify");
-        for (var i = cards.length - 1; i >= 0; i -= 1) {
-          var current = cards[i].getAttribute("data-owner-state") || "";
-        if (current === "progress" || cards[i].querySelector("[data-owner-verify='continue']")) settleOwnerCard(cards[i], state);
-        }
+      function latestProgressId(messages) {
+        var id = "";
+        (messages || []).forEach(function (msg) {
+          if (msg && msg.role === "assistant" && msg.id && ownerStateOf(msg.html) === "progress") id = msg.id;
+        });
+        return id;
       }
-      function showThreadMessage(html, kind) {
-        var thread = doc.getElementById("la-thread");
-        if (!thread) return;
-        var el = doc.createElement("article");
-        el.className = "la-msg la-msg--assistant";
-        el.setAttribute("data-pi-kind", kind || "");
-        el.innerHTML = '<div class="la-msg__content">' + html + "</div>";
-        thread.appendChild(el);
+      function questionFor(messages, id) {
+        var found = "";
+        (messages || []).forEach(function (msg) {
+          if (msg && msg.id === id) found = ownerQuestionOf(msg.html);
+        });
+        return found;
+      }
+      function armExpiry(expires, id, token, question) {
+        var wait = Number(expires) - Date.now();
+        if (!(wait >= 0 && wait < 20 * 60 * 1000) || typeof window.setTimeout !== "function") return;
+        var scheduled = token;
+        window.setTimeout(function () {
+          if (ownerBearer !== scheduled) return;
+          ownerBearer = "";
+          var stored = readStoredChat();
+          commitOwner(ownerTransition(stored.messages, { op: "set", id: id, state: "expired", question: question }).messages, stored.activeIntent);
+        }, wait);
+      }
+      function settleOwnerMessage(id, state, question, attempt) {
+        if (attempt && !flightCurrent(attempt)) return false;
+        var stored = readStoredChat();
+        var result = ownerTransition(stored.messages, { op: "set", id: id, state: state, question: question, attempt: attempt || 0, flight: attempt ? ownerFlight : 0 });
+        if (!result.accepted) return false;
+        commitOwner(result.messages, stored.activeIntent);
+        return true;
       }
       function completeOwnerReturn() {
         if (ownerReturnUsed) return;
-        var hash = String(window.location.hash || "");
+        var hash = String((window.location && window.location.hash) || "");
         if (hash.indexOf("#owner=") !== 0 && hash.indexOf("#owner-error=") !== 0) return;
         ownerReturnUsed = true;
         var failed = hash.indexOf("#owner-error=") === 0;
@@ -1349,79 +1484,95 @@
         if (window.history && window.history.replaceState) {
           window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
         }
-        if (failed || !code) {
-          settleOpenCards("failed");
+        var stored = readStoredChat();
+        var id = latestProgressId(stored.messages);
+        var question = questionFor(stored.messages, id);
+        var attempt = beginOwnerFlight();
+        if (!id || failed || !code) {
+          endOwnerFlight(attempt);
+          if (id) settleOwnerMessage(id, "failed", question, 0);
           return;
         }
-        fetch(ownerService(window.location.hostname) + "/owner/exchange", {
+        window.fetch(ownerService(window.location.hostname) + "/owner/exchange", {
           method: "POST",
           credentials: "omit",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ code: code }),
         }).then(function (res) { return res.json(); }).then(function (result) {
+          if (!flightCurrent(attempt)) return;
           if (!result || result.login !== "long0423" || !result.token) {
-            settleOpenCards("failed");
+            endOwnerFlight(attempt);
+            settleOwnerMessage(id, "failed", question, 0);
             return;
           }
           ownerBearer = result.token;
-          settleOpenCards("verified");
-          return fetch(ownerService(window.location.hostname) + "/owner/resume", {
-            method: "GET",
-            credentials: "omit",
-            headers: { authorization: "Bearer " + ownerBearer },
-          }).then(function (res) { return res.json(); });
-        }).then(function (resume) {
-          if (!resume || !resume.question) return;
-          answer(resume.question, function (value) { showThreadMessage(value.html, value.kind); });
+          endOwnerFlight(attempt);
+          settleOwnerMessage(id, "verified", question, 0);
+          armExpiry(result.expires, id, result.token, question);
         }).catch(function () {
-          settleOpenCards("failed");
+          if (!flightCurrent(attempt)) return;
+          endOwnerFlight(attempt);
+          settleOwnerMessage(id, "failed", question, 0);
         });
       }
       doc.addEventListener("click", function (event) {
         var verify = event.target && event.target.closest ? event.target.closest("[data-owner-verify]") : null;
-        if (verify) {
-          event.preventDefault();
-          var card = verify.closest(".pi-owner-verify");
-          var cardState = card ? card.getAttribute("data-owner-state") || "" : "";
-          if (verify.getAttribute("data-owner-verify") === "logout") {
-            var token = ownerBearer;
-            ownerBearer = "";
-            if (token) {
-              fetch(ownerService(window.location.hostname) + "/owner/logout", {
-                method: "POST",
-                credentials: "omit",
-                headers: { "content-type": "application/json", authorization: "Bearer " + token },
-                body: "{}",
-              }).catch(function () {});
-            }
-            if (card) card.innerHTML = '<p class="answer-meta">Signed out. Private figures stay hidden.</p>';
-            return;
+        if (!verify) return;
+        event.preventDefault();
+        var card = verify.closest(".pi-owner-verify");
+        var cardState = card ? card.getAttribute("data-owner-state") || "" : "";
+        var id = card ? card.getAttribute("data-owner-id") || "" : "";
+        var pending = card ? card.getAttribute("data-owner-question") || "" : "";
+        if (!pending) pending = verify.getAttribute("data-owner-question") || "";
+        if (verify.getAttribute("data-owner-verify") === "logout") {
+          var token = ownerBearer;
+          ownerBearer = "";
+          endOwnerFlight(ownerFlight);
+          if (token) {
+            window.fetch(ownerService(window.location.hostname) + "/owner/logout", {
+              method: "POST",
+              credentials: "omit",
+              headers: { "content-type": "application/json", authorization: "Bearer " + token },
+              body: "{}",
+            }).catch(function () {});
           }
-          if (cardState === "verified" || cardState === "cancelled" || cardState === "progress") return;
-          if (verify.getAttribute("data-owner-verify") === "cancel") {
-            settleOwnerCard(card, "cancelled");
-            return;
-          }
-          var pending = verify.getAttribute("data-owner-question") || "";
-          settleOwnerCard(card, "progress");
-          fetch(ownerService(window.location.hostname) + "/owner/hold", {
-            method: "POST",
-            credentials: "omit",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ question: pending }),
-          }).then(function (res) { return res.json(); }).then(function (held) {
-            if (!held || !held.hold) {
-              settleOpenCards("failed");
-              return;
-            }
-            var back = new URL(window.location.href);
-            back.hash = "";
-            window.location.assign(ownerService(window.location.hostname) + "/owner/start?return=" + encodeURIComponent(back.origin + back.pathname + back.search) + "&hold=" + encodeURIComponent(held.hold));
-          }).catch(function () {
-            settleOpenCards("failed");
-          });
+          if (id) settleOwnerMessage(id, "signed-out", pending, 0);
           return;
         }
+        if (cardState === "verified" || cardState === "cancelled" || cardState === "progress" || cardState === "signed-out") return;
+        if (verify.getAttribute("data-owner-verify") === "cancel") {
+          if (id) settleOwnerMessage(id, "cancelled", pending, 0);
+          return;
+        }
+        if (ownerFlight || !id) return;
+        var attempt = beginOwnerFlight();
+        var stored = readStoredChat();
+        var started = ownerTransition(stored.messages, { op: "start", id: id, question: pending, attempt: attempt, flight: attempt });
+        if (!started.accepted) {
+          endOwnerFlight(attempt);
+          return;
+        }
+        commitOwner(started.messages, stored.activeIntent);
+        window.fetch(ownerService(window.location.hostname) + "/owner/hold", {
+          method: "POST",
+          credentials: "omit",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ question: pending }),
+        }).then(function (res) { return res.json(); }).then(function (held) {
+          if (!flightCurrent(attempt)) return;
+          if (!held || !held.hold) {
+            endOwnerFlight(attempt);
+            settleOwnerMessage(id, "failed", pending, 0);
+            return;
+          }
+          var back = new URL(window.location.href);
+          back.hash = "";
+          window.location.assign(ownerService(window.location.hostname) + "/owner/start?return=" + encodeURIComponent(back.origin + back.pathname + back.search) + "&hold=" + encodeURIComponent(held.hold));
+        }).catch(function () {
+          if (!flightCurrent(attempt)) return;
+          endOwnerFlight(attempt);
+          settleOwnerMessage(id, "failed", pending, 0);
+        });
       });
       doc.addEventListener("click", function (event) {
         var node = event.target && event.target.closest ? event.target : null;
@@ -1491,5 +1642,8 @@
     ownerVerifyResponse: ownerVerifyResponse,
     ownerHoldResponse: ownerHoldResponse,
     ownerCardMarkup: ownerCardMarkup,
+    reconcileOwnerMessages: reconcileOwnerMessages,
+    ownerTransition: ownerTransition,
+    ownerStateOf: ownerStateOf,
   };
 });

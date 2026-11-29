@@ -433,17 +433,22 @@
         ${bodyHtml}
         ${followHtml}
       </div>`;
+    if (response.messageId && /^owner-[a-z]+$/.test(response.messageId)) {
+      el.setAttribute("data-la-id", response.messageId);
+    }
 
     thread.appendChild(el);
     bindDynamicPrompts(el);
     refreshIcons();
     scrollThread();
 
-    chatState.messages.push({
+    const record = {
       role: "assistant",
       html: bodyHtml + followHtml,
       intent: response.intent || null,
-    });
+    };
+    if (response.messageId && /^owner-[a-z]+$/.test(response.messageId)) record.id = response.messageId;
+    chatState.messages.push(record);
     persistChat();
     return el;
   }
@@ -460,6 +465,7 @@
       } else if (msg.role === "assistant") {
         const el = document.createElement("article");
         el.className = "la-msg la-msg--assistant";
+        if (msg.id && /^owner-[a-z]+$/.test(msg.id)) el.setAttribute("data-la-id", msg.id);
         el.innerHTML = `<div class="la-msg__content">${msg.html || ""}</div>`;
         thread.appendChild(el);
         bindDynamicPrompts(el);
@@ -1288,6 +1294,17 @@
     applyRouteFromLocation(true);
   }
 
+  function paintMessages(next) {
+    if (!thread || !next) return;
+    next.forEach(function (msg) {
+      if (!msg || msg.role !== "assistant" || !msg.id || !/^owner-[a-z]+$/.test(msg.id)) return;
+      const node = thread.querySelector('[data-la-id="' + msg.id + '"]');
+      if (!node) return;
+      const content = node.querySelector(".la-msg__content");
+      if (content) content.innerHTML = msg.html || "";
+    });
+  }
+
   window.LandingAssistant = {
     openChat: openChat,
     submitChatMessage: submitChatMessage,
@@ -1295,6 +1312,8 @@
     showChatWorkspace: showChatWorkspace,
     showHomeView: showHomeView,
     chatState: chatState,
+    persist: persistChat,
+    paintMessages: paintMessages,
   };
 
   if (document.readyState === "loading") {
