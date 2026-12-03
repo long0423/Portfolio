@@ -68,6 +68,19 @@
   var lastFocus = null;
   var scrollY = 0;
   var keyHandler = null;
+  var previewState = { token: 0, url: "" };
+
+  function beginPreviewLoad(state, url) {
+    state.token += 1;
+    state.url = String(url || "");
+    return state.token;
+  }
+
+  function previewLoadResult(state, token, outcome) {
+    if (token !== state.token) return { action: "ignore" };
+    if (outcome !== "load" || !state.url) return { action: "fallback" };
+    return { action: "show", url: state.url };
+  }
 
   function normalizeMode(value) {
     return value === "public" ? "public" : "request";
@@ -223,6 +236,7 @@
       "</button>" +
       '<figure class="pa-media" hidden>' +
       '<img class="pa-media__img" alt="" decoding="async" />' +
+      '<p class="pa-media__status" role="status" hidden></p>' +
       '<figcaption class="pa-media__caption" hidden></figcaption>' +
       "</figure>" +
       '<div class="pa-content">' +
@@ -239,7 +253,6 @@
     dialog.addEventListener("click", function (event) {
       if (event.target.closest("[data-pa-close]")) close();
     });
-    dialog.querySelector(".pa-media__img").addEventListener("error", showTextOnly);
 
     document.body.appendChild(backdrop);
     document.body.appendChild(dialog);
@@ -261,6 +274,70 @@
     if (!dialog) return;
     dialog.querySelector(".pa-media").hidden = true;
     dialog.classList.add("pa-dialog--text");
+  }
+
+  function focusWithoutScroll(node) {
+    if (!node || typeof node.focus !== "function") return;
+    if (dialog && dialog.contains(node)) return;
+    try {
+      node.focus({ preventScroll: true });
+    } catch (err) {
+      node.focus();
+    }
+  }
+
+  function invokingControl(trigger) {
+    if (trigger && typeof trigger.focus === "function" && (!dialog || !dialog.contains(trigger))) return trigger;
+    var active = document.activeElement;
+    if (active && typeof active.focus === "function" && (!dialog || !dialog.contains(active))) return active;
+    return null;
+  }
+
+  function clearShownImage(img) {
+    if (!img) return;
+    img.removeAttribute("src");
+    img.alt = "";
+    img.classList.add("is-pending");
+  }
+
+  function setPreviewStatus(media, text) {
+    if (!media) return;
+    var status = media.querySelector(".pa-media__status");
+    if (!status) return;
+    if (!text) {
+      status.hidden = true;
+      status.textContent = "";
+      return;
+    }
+    status.hidden = false;
+    status.textContent = text;
+  }
+
+  function loadPreview(img, url, alt) {
+    var token = beginPreviewLoad(previewState, url);
+    var media = img.closest ? img.closest(".pa-media") : null;
+    clearShownImage(img);
+    setPreviewStatus(media, "Loading preview");
+    function finish(outcome) {
+      var result = previewLoadResult(previewState, token, outcome);
+      if (result.action === "ignore") return;
+      img.classList.remove("is-pending");
+      if (result.action !== "show") {
+        img.removeAttribute("src");
+        img.alt = "";
+        setPreviewStatus(media, "");
+        showTextOnly();
+        return;
+      }
+      setPreviewStatus(media, "");
+      img.alt = alt || "";
+      img.src = result.url;
+    }
+    var loader = new Image();
+    loader.onload = function () { finish("load"); };
+    loader.onerror = function () { finish("error"); };
+    loader.src = url;
+    if (loader.complete) finish(loader.naturalWidth ? "load" : "error");
   }
 
   function fillDialog(options) {
@@ -288,13 +365,14 @@
 
     dialog.classList.remove("pa-dialog--text");
     if (p.image) {
-      img.alt = p.alt;
-      img.src = portfolioRoot() + p.image;
       caption.textContent = p.caption;
       caption.hidden = !p.caption;
       media.hidden = false;
+      loadPreview(img, portfolioRoot() + p.image, p.alt);
     } else {
-      img.removeAttribute("src");
+      beginPreviewLoad(previewState, "");
+      clearShownImage(img);
+      setPreviewStatus(media, "");
       showTextOnly();
     }
   }
@@ -303,7 +381,7 @@
     options = options || {};
     ensure();
     fillDialog(options);
-    lastFocus = options.trigger && options.trigger.focus ? options.trigger : document.activeElement;
+    lastFocus = invokingControl(options.trigger);
     backdrop.hidden = false;
     dialog.hidden = false;
     lockScroll();
@@ -330,10 +408,15 @@
       keyHandler = null;
     }
     unlockScroll();
-    if (lastFocus && typeof lastFocus.focus === "function") {
-      lastFocus.focus();
-    }
+    beginPreviewLoad(previewState, "");
+    clearShownImage(dialog.querySelector(".pa-media__img"));
+    setPreviewStatus(dialog.querySelector(".pa-media"), "");
+    var returnTo = lastFocus;
     lastFocus = null;
+    var active = document.activeElement;
+    if (active && dialog.contains(active) && typeof active.blur === "function") active.blur();
+    var schedule = window.requestAnimationFrame || function (fn) { fn(); };
+    schedule(function () { focusWithoutScroll(returnTo); });
   }
 
   window.PortfolioAccess = {
@@ -345,5 +428,7 @@
     portfolioRoot: portfolioRoot,
     open: open,
     close: close,
+    beginPreviewLoad: beginPreviewLoad,
+    previewLoadResult: previewLoadResult,
   };
 })(window, document);

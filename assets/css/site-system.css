@@ -114,6 +114,7 @@ body.pa-lock {
 
 /* Preview image: the whole source image is shown at its own ratio (no cropping of interface text). */
 .pa-media {
+  position: relative;
   margin: 0;
   padding: 16px 16px 0;
 }
@@ -132,6 +133,22 @@ body.pa-lock {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-medium);
   background: var(--background-tertiary);
+}
+
+.pa-media__img.is-pending {
+  visibility: hidden;
+}
+
+.pa-media__status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .pa-media__caption {

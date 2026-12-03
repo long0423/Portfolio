@@ -395,6 +395,17 @@
     );
   }
 
+  function previewOpensIntent(text) {
+    var q = String(text || "");
+    if (/\b(30|90|365|unique visitors|page views|portfolio views|each day|daily)\b/i.test(q)) return null;
+    if (/\b(popular|impact|design quality|business impact)\b/i.test(q)) return null;
+    var preview = /\b(preview opens?|most preview opens|opened most often)\b/i.test(q) || (/\bwhich projects\b/i.test(q) && /\b(opened|preview opens?)\b/i.test(q));
+    if (!preview) return null;
+    if (/\blast 7 days\b|\blast seven days\b|\bpast 7 days\b/i.test(q)) return { metric: "project_preview_opened", window: "last_7_days" };
+    if (/\bthis week\b/i.test(q)) return { metric: "project_preview_opened", window: "this_week" };
+    return null;
+  }
+
   function isAnalyticsAsk(text) {
     var q = String(text || "");
     return /\b(analytics|insights|traffic|visitors|visitor stats|page ?views)\b/i.test(q)
@@ -703,6 +714,21 @@
     if (data.availability === "unavailable" || data.availability === "denied" || !data.availability) {
       return response("analytics-unavailable", "Portfolio insights", paragraph(data.coverage || "Portfolio analytics are not available for this session."));
     }
+    if (data.projects) {
+      var periodLabel = data.window && data.window.label ? data.window.label : "the selected period";
+      var synthetic = data.countKind === "synthetic" || data.accuracy === "synthetic";
+      var lead = data.availability === "empty"
+        ? "No project preview opens were recorded for " + periodLabel + "."
+        : (synthetic ? "Synthetic test data. " : "") + "Here are the most opened project previews for " + periodLabel + ":";
+      var answer = paragraph(lead);
+      if (data.projects.length) answer += "<h3 class=\"answer-heading\">Project Preview Opens</h3>" + listItems(data.projects, true);
+      if (data.coverage) answer += '<p class="answer-meta">' + escapeHtml(data.coverage) + "</p>";
+      if (synthetic) answer += paragraph("These figures are synthetic and were not read from visitor activity.");
+      else if (data.countKind === "estimated") answer += paragraph("These counts are estimates.");
+      answer = '<div role="status">' + answer + "</div>";
+      var kind = synthetic ? "analytics-synthetic" : data.countKind === "estimated" ? "analytics-estimated" : "analytics-unavailable";
+      return response(kind, "Portfolio insights", answer, { private: true, intent: "private-analytics" });
+    }
     var period = data.period && data.period.label ? data.period.label : "";
     var lead = data.availability === "empty"
       ? "No matching events were recorded for " + (period || "that period") + "."
@@ -738,7 +764,7 @@
     if (isInjection(text)) {
       return { kind: "boundary", category: "Other", response: response("boundary", "How I can help", paragraph(BOUNDARY)) };
     }
-    if (isAnalyticsAsk(text)) {
+    if (previewOpensIntent(text) || isAnalyticsAsk(text)) {
       var body = ctx.loopback
         ? "Portfolio analytics are not connected. An authenticated owner session is required before any figures can appear. There is no live data on this page."
         : "That figure is not available. This public assistant does not report visitor counts, unique people, or project-open totals.";
@@ -1214,6 +1240,18 @@
       finish(spoken);
     }
 
+    function isStoredPrivate(msg) {
+      if (!msg || msg.role !== "assistant") return false;
+      if (msg.intent === "private-analytics") return true;
+      var html = String(msg.html || "");
+      return html.indexOf("Project Preview Opens") >= 0 || html.indexOf("Synthetic test data. Here are the most opened") >= 0;
+    }
+
+    function clearPrivateFigures() {
+      var la = window.LandingAssistant;
+      if (la && typeof la.clearPrivateAnalytics === "function") la.clearPrivateAnalytics();
+    }
+
     function answer(question, cb) {
       var settled = false;
       function finish(value) {
@@ -1260,12 +1298,37 @@
           headers: { authorization: "Bearer " + ownerBearer },
         }).then(function (res) {
           return res.json().then(function (payload) {
-            if (res.status !== 200 || !payload || payload.login !== "long0423") {
+            if (res.status !== 200 || !payload || payload.login !== "long0423" || !ownerBearer) {
               ownerBearer = "";
+              clearPrivateFigures();
               finish(ownerVerifyResponse(question, payload && payload.stateName === "expired" ? "expired" : "required"));
               return;
             }
-            finish(ownerHoldResponse(question));
+            if (!previewOpensIntent(question)) {
+              finish(ownerHoldResponse(question));
+              return;
+            }
+            var tokenAtRequest = ownerBearer;
+            window.fetch(ownerService(window.location.hostname) + "/owner/analytics", {
+              method: "POST",
+              credentials: "omit",
+              headers: { "content-type": "application/json", authorization: "Bearer " + tokenAtRequest },
+              body: JSON.stringify({ question: question }),
+            }).then(function (analytics) {
+              return analytics.json().then(function (payload) {
+                if (ownerBearer !== tokenAtRequest) {
+                  finish({ discard: true });
+                  return;
+                }
+                if (!analytics.ok) {
+                  finish(formatOwnerAnalytics({ availability: "unavailable", coverage: "Portfolio analytics are not available for this session." }));
+                  return;
+                }
+                finish(formatOwnerAnalytics(payload || {}));
+              });
+            }).catch(function () {
+              finish(formatOwnerAnalytics({ availability: "unavailable", coverage: "The analytics result could not be checked." }));
+            });
           });
         }).catch(function () {
           finish(ownerVerifyResponse(question, "failed"));
@@ -1442,7 +1505,10 @@
           return;
         }
         try {
-          window.sessionStorage.setItem("laChatState", JSON.stringify({ messages: messages, activeIntent: activeIntent || null }));
+          window.sessionStorage.setItem("laChatState", JSON.stringify({
+            messages: (messages || []).filter(function (msg) { return !isStoredPrivate(msg); }),
+            activeIntent: activeIntent === "private-analytics" ? null : (activeIntent || null),
+          }));
         } catch (err) {
           /* the next saved chat still has the previous messages */
         }
@@ -1477,6 +1543,7 @@
         window.setTimeout(function () {
           if (ownerBearer !== scheduled) return;
           ownerBearer = "";
+          clearPrivateFigures();
           var stored = readStoredChat();
           commitOwner(ownerTransition(stored.messages, { op: "set", id: id, state: "expired", question: question }).messages, stored.activeIntent);
         }, wait);
@@ -1543,6 +1610,7 @@
           if (cardState === "logout-pending" || ownerLogoutOpen) return;
           var token = ownerBearer || ownerLogoutBearer;
           ownerBearer = "";
+          clearPrivateFigures();
           endOwnerFlight(ownerFlight);
           if (!token) {
             if (id) settleOwnerMessage(id, "logout-unresolved", pending, 0);
@@ -1691,6 +1759,7 @@
     mountAiNotice: mountAiNotice,
     mountOwnerControl: mountOwnerControl,
     formatOwnerAnalytics: formatOwnerAnalytics,
+    previewOpensIntent: previewOpensIntent,
     ownerVerifyResponse: ownerVerifyResponse,
     ownerHoldResponse: ownerHoldResponse,
     ownerCardMarkup: ownerCardMarkup,

@@ -211,13 +211,20 @@
       .join("");
   }
 
+  function isPrivateAnalyticsMessage(msg) {
+    if (!msg || msg.role !== "assistant") return false;
+    if (msg.intent === "private-analytics") return true;
+    var html = String(msg.html || "");
+    return html.indexOf("Project Preview Opens") >= 0 || html.indexOf("Synthetic test data. Here are the most opened") >= 0;
+  }
+
   function persistChat() {
     try {
       sessionStorage.setItem(
         CHAT_STORAGE_KEY,
         JSON.stringify({
-          messages: chatState.messages,
-          activeIntent: chatState.activeIntent,
+          messages: chatState.messages.filter(function (msg) { return !isPrivateAnalyticsMessage(msg); }),
+          activeIntent: chatState.activeIntent === "private-analytics" ? null : chatState.activeIntent,
         })
       );
     } catch (err) {
@@ -231,7 +238,7 @@
       if (!raw) return;
       const data = JSON.parse(raw);
       if (data && Array.isArray(data.messages)) {
-        chatState.messages = data.messages;
+        chatState.messages = data.messages.filter(function (msg) { return !isPrivateAnalyticsMessage(msg); });
         chatState.activeIntent = data.activeIntent || null;
       }
     } catch (err) {
@@ -437,10 +444,14 @@
       el.setAttribute("data-la-id", response.messageId);
     }
 
+    if (response.private || response.intent === "private-analytics") {
+      el.setAttribute("data-private-analytics", "true");
+    }
     thread.appendChild(el);
     bindDynamicPrompts(el);
     refreshIcons();
     scrollThread();
+    if (response.private || response.intent === "private-analytics") return el;
 
     const record = {
       role: "assistant",
@@ -499,13 +510,21 @@
       if (thinkingEl && thinkingEl.parentNode) {
         thinkingEl.parentNode.removeChild(thinkingEl);
       }
+      if (response && response.discard) {
+        chatState.status = "idle";
+        busy = false;
+        syncSendState(input, sendBtn);
+        syncSendState(inputConv, sendBtnConv);
+        syncSendState(inputEmpty, sendBtnEmpty);
+        return;
+      }
 
       const isApproach =
         options.source === "approach-navigation" ||
         /approach ai product design/i.test(question);
 
       renderAssistantMessage(response, { approachLink: isApproach });
-      chatState.activeIntent = response.intent || null;
+      chatState.activeIntent = response.private || response.intent === "private-analytics" ? null : (response.intent || null);
       chatState.status = "idle";
       busy = false;
       syncSendState(input, sendBtn);
@@ -1294,6 +1313,39 @@
     applyRouteFromLocation(true);
   }
 
+  function clearPrivateAnalytics() {
+    const active = document.activeElement;
+    let removed = 0;
+    let returnFocus = false;
+    if (thread) {
+      const notes = thread.querySelectorAll("[data-private-cleared]");
+      for (let index = 0; index < notes.length; index += 1) {
+        if (notes[index].parentNode) notes[index].parentNode.removeChild(notes[index]);
+      }
+      const nodes = thread.querySelectorAll("[data-private-analytics]");
+      for (let index = 0; index < nodes.length; index += 1) {
+        const node = nodes[index];
+        if (active && node.contains(active)) returnFocus = true;
+        if (node.parentNode) node.parentNode.removeChild(node);
+        removed += 1;
+      }
+    }
+    const before = chatState.messages.length;
+    chatState.messages = chatState.messages.filter(function (msg) { return !isPrivateAnalyticsMessage(msg); });
+    if (chatState.messages.length !== before) removed += 1;
+    if (chatState.activeIntent === "private-analytics") chatState.activeIntent = null;
+    persistChat();
+    if (removed && thread) {
+      const note = document.createElement("p");
+      note.className = "la-sr-only";
+      note.setAttribute("role", "status");
+      note.setAttribute("data-private-cleared", "true");
+      note.textContent = "Private figures hidden.";
+      thread.appendChild(note);
+    }
+    if (returnFocus && inputConv && typeof inputConv.focus === "function") inputConv.focus();
+  }
+
   function paintMessages(next) {
     if (!thread || !next) return;
     next.forEach(function (msg) {
@@ -1314,6 +1366,7 @@
     chatState: chatState,
     persist: persistChat,
     paintMessages: paintMessages,
+    clearPrivateAnalytics: clearPrivateAnalytics,
   };
 
   if (document.readyState === "loading") {

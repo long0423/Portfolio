@@ -376,6 +376,37 @@ window.PortfolioKnowledge = (function () {
       },
     },
     {
+      id: "garmin-health-companion",
+      group: "labs",
+      stage: "exploration",
+      slug: "garmin-health-companion",
+      file: "projects/labs/index.html?id=garmin-health-companion",
+      name: "Health Companion",
+      shortName: "Health Companion",
+      displayTitle: "Health Companion",
+      category: "Health analytics \u00b7 AI",
+      status: "Exploration",
+      href: "Me.html#/project/garmin-health-companion",
+      thumb: "projects/labs/assets/images/garmin-health-companion.webp",
+      thumbAlt: "Concept illustration of health and training trends over twelve weeks",
+      keywords: ["garmin health", "health companion", "hrv", "recovery", "sleep trend"],
+      blurb: "Understanding training, recovery and wellbeing over time.",
+      preview: {
+        kind: "concept",
+        category: "Health analytics \u00b7 Exploration, private",
+        summary: "Exploring how sleep, HRV and training load could be read together over months.",
+        image: "projects/labs/assets/images/garmin-health-companion.webp",
+        alt: "Concept illustration: a twelve-week heart rate variability chart with a dip after high-load weeks",
+      },
+      ctaLabel: "Open concept overview",
+      featured: false,
+      concept: {
+        statusLabel: "Exploration \u00b7 private development",
+        statusNote:
+          "An early private prototype uses synthetic data only. Nothing is released, and no personal health records are shown here.",
+        disclaimer: "An independent personal project. It is not made, endorsed or supported by Garmin.",
+      },
+    },    {
       id: "layout-studio",
       group: "labs",
       stage: "built",
@@ -402,38 +433,7 @@ window.PortfolioKnowledge = (function () {
       ctaLabel: "Open case study",
       featured: false,
     },
-    {
-      id: "garmin-health-companion",
-      group: "labs",
-      stage: "exploration",
-      slug: "garmin-health-companion",
-      file: "projects/labs/index.html?id=garmin-health-companion",
-      name: "Garmin Health Companion",
-      shortName: "Health Companion",
-      displayTitle: "Garmin Health Companion",
-      category: "Health analytics \u00b7 AI",
-      status: "Exploration",
-      href: "Me.html#/project/garmin-health-companion",
-      thumb: "projects/labs/assets/images/garmin-health-companion.webp",
-      thumbAlt: "Concept illustration of health and training trends over twelve weeks",
-      keywords: ["garmin health", "health companion", "hrv", "recovery", "sleep trend"],
-      blurb: "Understanding training, recovery and wellbeing over time.",
-      preview: {
-        kind: "concept",
-        category: "Health analytics \u00b7 Exploration, private",
-        summary: "Exploring how sleep, HRV and training load could be read together over months.",
-        image: "projects/labs/assets/images/garmin-health-companion.webp",
-        alt: "Concept illustration: a twelve-week heart rate variability chart with a dip after high-load weeks",
-      },
-      ctaLabel: "Open concept overview",
-      featured: false,
-      concept: {
-        statusLabel: "Exploration \u00b7 private development",
-        statusNote:
-          "An early private prototype uses synthetic data only. Nothing is released, and no personal health records are shown here.",
-        disclaimer: "An independent personal project. It is not made, endorsed or supported by Garmin.",
-      },
-    },
+
   ];
 
   function workProjects() {
@@ -924,11 +924,11 @@ window.PortfolioKnowledge = (function () {
         <ul>
           <li><strong>AI Design Review Assistant:</strong> a concept for portfolio and resume feedback.</li>
           <li><strong>Booking Studio:</strong> a concept for scheduling and client management in independent service businesses, starting with coaching.</li>
+          <li><strong>Health Companion:</strong> a private exploration that runs on synthetic data.</li>
           <li><strong>Watch Face Layout Studio:</strong> built and tested (v0.1.0) in a private repository.</li>
-          <li><strong>Garmin Health Companion:</strong> a private exploration that runs on synthetic data.</li>
         </ul>
       `,
-      projectIds: ["ai-design-review", "trainer-workspace", "layout-studio", "garmin-health-companion"],
+      projectIds: ["ai-design-review", "trainer-workspace", "garmin-health-companion", "layout-studio"],
     },
     projects: {
       title: "Selected work",
