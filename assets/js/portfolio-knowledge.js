@@ -326,16 +326,16 @@ window.PortfolioKnowledge = (function () {
       category: "AI tools \u00b7 Design education",
       status: "Concept",
       href: "Me.html#/project/ai-design-review",
-      thumb: "projects/labs/assets/images/ai-design-review.webp",
-      thumbAlt: "Concept illustration of a resume page with numbered annotations and review notes",
+      thumb: "projects/labs/assets/images/ai-design-review-application.webp",
+      thumbAlt: "Concept illustration of a graduate application review, with the role and materials beside suggested edits",
       keywords: ["design review assistant", "ai design review", "portfolio review", "resume review", "portfolio feedback"],
       blurb: "Clearer, more actionable portfolio and resume feedback.",
       preview: {
         kind: "concept",
         category: "AI tools \u00b7 Concept",
         summary: "Portfolio and resume feedback anchored to the exact line it refers to.",
-        image: "projects/labs/assets/images/ai-design-review.webp",
-        alt: "Concept illustration: a sample resume with one line highlighted and a numbered suggestion beside it",
+        image: "projects/labs/assets/images/ai-design-review-application.webp",
+        alt: "Concept illustration: a graduate product designer role, attached application files, and review suggestions",
       },
       ctaLabel: "Open concept overview",
       featured: false,
@@ -356,16 +356,16 @@ window.PortfolioKnowledge = (function () {
       category: "Scheduling \u00b7 Client management",
       status: "Concept",
       href: "Me.html#/project/trainer-workspace",
-      thumb: "projects/labs/assets/images/trainer-workspace.webp",
-      thumbAlt: "Concept illustration of a weekly coaching check-in with sessions, a progress trend and notes",
+      thumb: "projects/labs/assets/images/booking-studio-detail.webp",
+      thumbAlt: "Concept illustration of a week view with booked appointments and open times",
       keywords: ["booking studio", "appointment booking", "booking and client management", "personal trainer", "trainer workspace", "coaching workspace", "coach and client"],
       blurb: "Scheduling and client management for independent service businesses.",
       preview: {
         kind: "concept",
         category: "Scheduling \u00b7 Concept",
         summary: "Lightweight booking and client management for independent service providers, starting with coaching and appointment-based businesses.",
-        image: "projects/labs/assets/images/trainer-workspace.webp",
-        alt: "Concept illustration: a weekly check-in with sessions completed, a strength trend and a coach\u2019s note",
+        image: "projects/labs/assets/images/booking-studio-detail.webp",
+        alt: "Concept illustration: a week calendar with several appointments and one selected check-in",
       },
       ctaLabel: "Open concept overview",
       featured: false,
@@ -387,16 +387,16 @@ window.PortfolioKnowledge = (function () {
       category: "Health analytics \u00b7 AI",
       status: "Exploration",
       href: "Me.html#/project/garmin-health-companion",
-      thumb: "projects/labs/assets/images/garmin-health-companion.webp",
-      thumbAlt: "Concept illustration of health and training trends over twelve weeks",
+      thumb: "projects/labs/assets/images/health-companion-varied.webp",
+      thumbAlt: "Concept chart in the original health style: heart-rate variability and body weight on separate scales, with week labels and sample values",
       keywords: ["garmin health", "health companion", "hrv", "recovery", "sleep trend"],
       blurb: "Understanding training, recovery and wellbeing over time.",
       preview: {
         kind: "concept",
         category: "Health analytics \u00b7 Exploration, private",
         summary: "Exploring how sleep, HRV and training load could be read together over months.",
-        image: "projects/labs/assets/images/garmin-health-companion.webp",
-        alt: "Concept illustration: a twelve-week heart rate variability chart with a dip after high-load weeks",
+        image: "projects/labs/assets/images/health-companion-varied.webp",
+        alt: "Concept chart: a twelve-week heart-rate variability line with a usual range and tooltip, and a separate body-weight line in kilograms",
       },
       ctaLabel: "Open concept overview",
       featured: false,
@@ -418,8 +418,8 @@ window.PortfolioKnowledge = (function () {
       category: "Design tool \u00b7 Wearable UI",
       status: "Built \u00b7 private",
       href: "Me.html#/project/layout-studio",
-      thumb: "projects/layout-studio/assets/images/layout-studio-thumbnail.webp",
-      thumbAlt: "Layout Studio editor showing a round 454 by 454 watch face",
+      thumb: "projects/layout-studio/assets/images/layout-studio-editor-inset.webp",
+      thumbAlt: "Reconstructed Layout Studio editor: element list, a selected clock on the watch face, and position, size and colour controls",
       keywords: ["layout studio", "watch face", "watchface", "venu", "smartwatch", "wearable"],
       blurb: "A local-first visual editor for designing and testing round smartwatch layouts.",
       recommendReason: "A built and tested design tool for round watch-face layouts.",
@@ -427,8 +427,8 @@ window.PortfolioKnowledge = (function () {
         kind: "product",
         category: "Design tool \u00b7 Built, private repository",
         summary: "A local-first editor for designing and testing round smartwatch layouts against realistic data.",
-        image: "projects/layout-studio/assets/images/layout-studio-thumbnail.webp",
-        alt: "Layout Studio editor with a round watch face showing the time, gauges and arcs, between settings panels",
+        image: "projects/layout-studio/assets/images/layout-studio-editor-inset.webp",
+        alt: "Reconstructed illustration of the Layout Studio editor from its existing controls, not a new product screenshot",
       },
       ctaLabel: "Open case study",
       featured: false,
@@ -460,7 +460,7 @@ window.PortfolioKnowledge = (function () {
     { label: "Explore Regulatory Pathfinder" },
     { label: "Tell me about AgentOS" },
     { label: "Tell me about Tax Advice AI" },
-    { id: "process", label: "What is Long\u2019s AI-first approach?" },
+    { id: "process", label: "What is Long\u2019s AI-native approach?" },
     { id: "prototyping", label: "How hands-on is Long with prototyping and code?" },
     { id: "aiTrust", label: "How does he design trustworthy human\u2013AI interactions?" },
     { id: "labs", label: "What are Long\u2019s Independent Labs?" },
@@ -476,7 +476,7 @@ window.PortfolioKnowledge = (function () {
 
   const unknownFollowUps = [
     { id: "roleAndImpact", label: "See his AI product work", prompt: "What AI products has Long designed?" },
-    { id: "process", label: "Explore his AI-first approach", prompt: "What is Long\u2019s AI-first approach?" },
+    { id: "process", label: "Explore his AI-native approach", prompt: "What is Long\u2019s AI-native approach?" },
     { id: "recommend", label: "Choose a case study", prompt: "Which case study should I review first?" },
   ];
 
@@ -525,6 +525,7 @@ window.PortfolioKnowledge = (function () {
       "how do you design",
       "how does long approach",
       "ai product design",
+      "ai-native approach",
       "ai-first",
       "ai first",
     ],
@@ -808,7 +809,7 @@ window.PortfolioKnowledge = (function () {
           <li><strong>Tax Advice AI (Write):</strong> Led the redesign of a limited editor into an agent-enabled drafting and review workspace, with sources and citations beside the draft, delivered in phased milestones.</li>
           <li><strong>Regulatory Pathfinder:</strong> Helped bring AI into a regulatory assurance workspace \u2014 attribute suggestions, test-plan drafting and incident triage that wait for a person to accept. Shown in a working prototype; no measured rollout is claimed.</li>
           <li><strong>AgentOS:</strong> Design lead on PwC\u2019s agent workspace: a three-panel layout for agents, conversation and artefacts. A later refinement, shown in a prototype demo, puts the outcome of multi-agent runs before agent activity.</li>
-          <li><strong>Enterprise AI Design System:</strong> Redesigned a traditional enterprise design system into shared AI-native patterns for several AI products. Case study in progress.</li>
+          <li><strong>Enterprise AI Design System:</strong> The cross-product system behind those workflows: shared AI-native patterns for several products. Case study in progress.</li>
         </ul>
         <p>Other PwC product work: UX/UI lead and front-end developer on M&amp;A Path, and UX/UI designer on Engagement Pulse and Digital Customer Blueprint. The ChatPwC case study is in preparation. Impact is described by what changed in each workflow rather than with metrics.</p>
         <div class="answer-links">${linkList(["write", "pathfinder", "agentos", "enterprise-ai-design-system"])}</div>
@@ -816,9 +817,9 @@ window.PortfolioKnowledge = (function () {
       projectIds: [],
     },
     process: {
-      title: "His AI-first approach",
+      title: "His AI-native approach",
       html: `
-        <p class="answer-lead">Long designs AI-first and prototype-first. He uses AI to turn ideas into working experiences early, then applies design judgment, real feedback and engineering discipline to make them useful, reliable and worth building.</p>
+        <p class="answer-lead">Long designs AI-native and prototype-first. He designs AI as part of the workflow: context a person can inspect, outputs they can edit, and a decision that stays with a person.</p>
         <h3>Six stages</h3>
         <ul>
           <li><strong>1. Frame the opportunity</strong> \u2014 bring together goals, constraints and existing knowledge, so AI has enough context to explore meaningful solutions.</li>
@@ -933,7 +934,7 @@ window.PortfolioKnowledge = (function () {
     projects: {
       title: "Selected work",
       html: `
-        <p class="answer-lead">Start with the AI products \u2014 Tax Advice AI, Regulatory Pathfinder and AgentOS \u2014 then the Enterprise AI Design System and other enterprise product work.</p>
+        <p class="answer-lead">Start with Tax Advice AI, Regulatory Pathfinder and AgentOS for the product work, and the Enterprise AI Design System for how those experiences stay consistent.</p>
       `,
       projectIds: RECOMMEND_PROJECT_IDS.slice(),
       groupedCards: true,
@@ -942,7 +943,7 @@ window.PortfolioKnowledge = (function () {
       title: "Background & experience",
       get html() {
         return `
-        <p class="answer-lead">Long is an AI product designer with ${experienceHtml()} across product design and front-end development. Since 2020 he has led UX/UI and AI product design at PwC Australia\u2019s AI Centre of Excellence.</p>
+        <p class="answer-lead">Long is an AI-native product designer with ${experienceHtml()} across product design and front-end development. Since 2020 he has led UX/UI and AI product design at PwC Australia\u2019s AI Centre of Excellence, across complex workflows, intelligent workspaces and a shared experience system.</p>
         <ul>
           <li><strong>PwC Australia (2020 \u2013 now):</strong> Design lead on Tax Advice AI, Regulatory Pathfinder and AgentOS; redesigned the Enterprise AI Design System; UX/UI lead and front-end developer on M&amp;A Path.</li>
           <li><strong>Monash University (2022):</strong> Part-time UX/UI bootcamp tutor.</li>
@@ -996,7 +997,7 @@ window.PortfolioKnowledge = (function () {
     unknown: {
       title: "How I can help",
       html: `
-        <p class="answer-lead">I can help you explore Long\u2019s AI product work, his AI-first approach, how he prototypes and works with engineering, his experience, and his Independent Labs. For portfolio examples, start with the AI-native work below.</p>
+        <p class="answer-lead">I can help you explore Long\u2019s AI-native product work, his approach, how he prototypes and works with engineering, his experience, and his Independent Labs. For portfolio examples, start with the AI-native work below.</p>
       `,
       projectIds: RECOMMEND_PROJECT_IDS.slice(),
       groupedCards: true,
@@ -1264,7 +1265,11 @@ window.PortfolioKnowledge = (function () {
   }
 
   function getFeaturedProjects() {
-    return workProjects().filter((p) => p.featured);
+    var order = ["write", "pathfinder", "agentos", "enterprise-ai-design-system", "chatpwc", "map", "pulse", "dcb"];
+    var featured = workProjects().filter(function (project) { return project.featured; });
+    return order.map(function (id) {
+      return featured.filter(function (project) { return project.id === id; })[0];
+    }).filter(Boolean);
   }
 
   /** Professional projects only, in their established order. */

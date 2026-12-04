@@ -83,10 +83,10 @@
       icon: "user-round",
       get html() {
         return `
-        <p class="ws-detail__lead">Long Geng is an AI product designer with ${experienceHtml()} across product design and front-end development. He leads design for enterprise AI products at PwC Australia’s AI Centre of Excellence.</p>
+        <p class="ws-detail__lead">I'm an AI-native product designer with experience designing complex enterprise workflows, intelligent workspaces, and scalable AI experience systems.</p>
         <ul class="ws-detail__list">
-          <li><strong>Focus:</strong> AI products where people stay in control — tax advice drafting, regulatory assurance and agent workspaces.</li>
-          <li><strong>How he works:</strong> AI-first and prototype-first, increasingly hands-on in code, and close to engineering until the details ship.</li>
+          <li><strong>Focus:</strong> Enterprise workflows where a person decides — tax advice drafting, regulatory assurance and agent workspaces — plus the shared patterns behind them.</li>
+          <li><strong>How he works:</strong> AI-native and prototype-first, increasingly hands-on in code, and close to engineering until the details ship.</li>
           <li><strong>Outside work:</strong> Independent Labs — small products and concepts, including a watch-face layout tool he built.</li>
           <li><strong>Based in:</strong> Melbourne</li>
         </ul>`;
@@ -101,7 +101,7 @@
       title: "Experience",
       icon: "briefcase",
       html: `
-        <p class="ws-detail__lead">Product design and front-end development, most recently leading AI product design at PwC Australia.</p>
+        <p class="ws-detail__lead">The same design lead role covers complex enterprise workflows, intelligent workspaces, and a shared AI experience system. The employment titles below are unchanged.</p>
         <ul class="ws-detail__list">
           <li><strong>2020 – now · UX/UI &amp; AI Product Design Lead, PwC Australia (AI Centre of Excellence).</strong> Design lead on Tax Advice AI, Regulatory Pathfinder and AgentOS; redesigned the Enterprise AI Design System. Also ChatPwC, M&amp;A Path (UX/UI lead and front-end), Engagement Pulse and Digital Customer Blueprint.</li>
           <li><strong>2022 · UX/UI Bootcamp Tutor, Monash University</strong> (part-time).</li>
@@ -119,7 +119,7 @@
       title: "AI capabilities",
       icon: "sparkles",
       html: `
-        <p class="ws-detail__lead">Capabilities shown in the case studies, where AI is part of the workflow rather than a feature on the side.</p>
+        <p class="ws-detail__lead">Capabilities shown in the case studies, grouped around human–AI interaction, agent workspaces, evidence, and patterns shared across products.</p>
         <ul class="ws-detail__list">
           <li><strong>Agent experience:</strong> Agent workspaces and sidebars, and multi-agent runs that show the outcome first with each agent’s activity on demand.</li>
           <li><strong>Human in the loop:</strong> Suggestions beside the original value, editable drafts, and explicit accept, confirm or override.</li>
@@ -130,7 +130,7 @@
         </ul>`,
       related: [
         { label: "How does he design trustworthy AI?", prompt: "How does he design trustworthy human–AI interactions?" },
-        { label: "What is his AI-first approach?", prompt: "What is Long’s AI-first approach?" },
+        { label: "What is his AI-native approach?", prompt: "What is Long’s AI-native approach?" },
         { label: "How did he build an AI-native design system?", prompt: "How did Long build an AI-native design system?" },
       ],
     },

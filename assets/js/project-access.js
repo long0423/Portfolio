@@ -347,11 +347,10 @@
     var media = dialog.querySelector(".pa-media");
     var img = media.querySelector(".pa-media__img");
     var caption = media.querySelector(".pa-media__caption");
-    var category = [p.group, p.category].filter(Boolean).join(" \u00b7 ");
     var eyebrow = dialog.querySelector("#pa-category");
 
-    eyebrow.textContent = p.lab ? "" : category || "Project access";
-    eyebrow.hidden = p.lab;
+    eyebrow.textContent = "";
+    eyebrow.hidden = true;
     dialog.querySelector("#pa-title").textContent = name;
     dialog.querySelector("#pa-body").textContent =
       p.summary ||
@@ -365,8 +364,8 @@
 
     dialog.classList.remove("pa-dialog--text");
     if (p.image) {
-      caption.textContent = p.caption;
-      caption.hidden = !p.caption;
+      caption.textContent = "";
+      caption.hidden = true;
       media.hidden = false;
       loadPreview(img, portfolioRoot() + p.image, p.alt);
     } else {
